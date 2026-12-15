@@ -112,6 +112,33 @@
   <!-- ============ 牌组曲线 ============ -->
   <section class="page" id="deck">
     <div class="card">
+      <h2><span class="bar"></span>牌组存档</h2>
+      <div class="sub">可保存多套牌组，数据仅存于本机；支持 JSON 导出备份、分享与导入。</div>
+      <div class="dm-row">
+        <select id="dProfile" aria-label="选择牌组"></select>
+      </div>
+      <div class="dm-grid">
+        <button class="dm-btn" id="dNew" type="button">＋ 新建</button>
+        <button class="dm-btn" id="dRename" type="button">重命名</button>
+        <button class="dm-btn danger" id="dDel" type="button">删除</button>
+      </div>
+      <div class="dm-grid">
+        <button class="dm-btn primary" id="dExport" type="button">导出文件</button>
+        <button class="dm-btn" id="dCopy" type="button">复制 JSON</button>
+        <button class="dm-btn primary" id="dImportFileBtn" type="button">导入文件</button>
+      </div>
+      <button class="dm-link" id="dPasteBtn" type="button">或粘贴 JSON 文本导入</button>
+      <input type="file" id="dImportFile" accept=".json,application/json" hidden>
+      <div class="import-box" id="importBox" hidden>
+        <textarea id="dImportText" rows="5" placeholder="把牌组 JSON 粘贴到这里…"></textarea>
+        <div class="dm-grid" style="margin-top:10px;">
+          <button class="dm-btn primary" id="dImportConfirm" type="button">确认导入为新牌组</button>
+          <button class="dm-btn" id="dImportCancel" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
       <h2><span class="bar"></span>快速录入卡牌</h2>
       <div class="sub">不依赖卡牌数据库：按费用与类型统计曲线，可选择性填写卡名。</div>
       <div class="grid">

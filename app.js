@@ -6,7 +6,7 @@
     set:function(k,v){ try{ localStorage.setItem('sts2_'+k,JSON.stringify(v)); }catch(e){} }
   };
   function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show');
-    clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},1600); }
+    clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove('show');},1800); }
   function floor(x){ return Math.floor(x+1e-9); }
   function num(id){ var v=parseFloat($(id).value); return isNaN(v)?0:v; }
 
@@ -124,23 +124,169 @@
   $('resetOffset').addEventListener('click',function(){ odds.offset=-0.05; renderOdds(); });
   renderOdds();
 
-  /* ---------- 牌组 ---------- */
-  var deck=store.get('deck',[]);
+  /* ---------- 牌组：多存档 + JSON 导入导出 ---------- */
   var TYPE={atk:'攻击',skill:'技能',power:'能力'};
+  var DECK_KEY='decks2';
+  var OLD_KEY='deck';
+
+  function uid(){ return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g,function(m){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];
+    });
+  }
+  function cardTotal(cards){
+    return (cards||[]).reduce(function(a,c){return a+(parseInt(c.qty,10)||0);},0);
+  }
+  function makeDeck(name,cards){
+    return {id:uid(), name:name, cards:Array.isArray(cards)?cards:[], updatedAt:Date.now()};
+  }
+  function loadDecks(){
+    var data=store.get(DECK_KEY,null);
+    if(data && Array.isArray(data.decks) && data.decks.length){
+      data.decks.forEach(function(d){
+        if(!Array.isArray(d.cards)) d.cards=[];
+        if(!d.id) d.id=uid();
+      });
+      if(!data.activeId || !data.decks.some(function(d){return d.id===data.activeId;}))
+        data.activeId=data.decks[0].id;
+      return data;
+    }
+    // 兼容旧版单牌组数据
+    var old=store.get(OLD_KEY,[]);
+    var first=makeDeck('我的牌组', Array.isArray(old)?old:[]);
+    return {activeId:first.id, decks:[first]};
+  }
+
+  var deckState=loadDecks();
+  function activeDeck(){
+    return deckState.decks.find(function(d){return d.id===deckState.activeId;}) || deckState.decks[0];
+  }
+  var deck=activeDeck().cards;
+
+  function saveDecks(){
+    var a=activeDeck();
+    if(a) a.updatedAt=Date.now();
+    store.set(DECK_KEY,deckState);
+  }
+  function uniqueName(base){
+    base=(String(base||'').trim())||'牌组';
+    var used={};
+    deckState.decks.forEach(function(d){used[d.name]=true;});
+    if(!used[base]) return base;
+    var i=2;
+    while(used[base+' '+i]) i++;
+    return base+' '+i;
+  }
+
+  var COST_OK=['0','1','2','3','4','x'];
+  function normalizeCard(c){
+    if(!c || typeof c!=='object') return null;
+    var cost;
+    if(c.cost==='x' || c.cost==='X'){ cost='x'; }
+    else{
+      var n=parseInt(c.cost,10);
+      if(isNaN(n) || n<0) return null;
+      cost = n>=4 ? '4' : String(n);
+    }
+    var type=['atk','skill','power'].indexOf(c.type)>=0 ? c.type : 'skill';
+    var qty=parseInt(c.qty,10);
+    if(isNaN(qty) || qty<1) qty=1;
+    qty=Math.min(999,Math.floor(qty));
+    var name=(typeof c.name==='string'?c.name:'').trim().slice(0,30);
+    return {cost:cost, type:type, name:name, block:!!c.block, qty:qty};
+  }
+  function mergeCard(list,c){
+    var ex=list.find(function(x){
+      return x.cost===c.cost && x.type===c.type && x.name===c.name && x.block===c.block;
+    });
+    if(ex) ex.qty=Math.min(999,ex.qty+c.qty);
+    else list.push(c);
+  }
+  function normalizeCards(input){
+    var arr=Array.isArray(input)?input
+      : (input && Array.isArray(input.cards)?input.cards:null);
+    if(!arr) return null;
+    var out=[];
+    arr.forEach(function(raw){
+      var c=normalizeCard(raw);
+      if(c) mergeCard(out,c);
+    });
+    return out;
+  }
+
+  function renderProfile(){
+    var sel=$('dProfile');
+    if(!sel) return;
+    sel.innerHTML=deckState.decks.map(function(d){
+      return '<option value="'+d.id+'"'+(d.id===deckState.activeId?' selected':'')+'>'+
+        escapeHtml(d.name)+'（'+cardTotal(d.cards)+' 张）</option>';
+    }).join('');
+  }
+  function switchTo(id){
+    deckState.activeId=id;
+    deck=activeDeck().cards;
+    saveDecks();
+    renderProfile();
+    renderDeck();
+  }
+
+  $('dProfile').addEventListener('change',function(){ switchTo(this.value); });
+
+  $('dNew').addEventListener('click',function(){
+    var name=prompt('新牌组名称：', uniqueName('牌组'));
+    if(name===null) return;
+    var d=makeDeck(uniqueName(name),[]);
+    deckState.decks.push(d);
+    switchTo(d.id);
+    toast('已新建「'+d.name+'」');
+  });
+
+  $('dRename').addEventListener('click',function(){
+    var a=activeDeck();
+    var name=prompt('重命名牌组：', a.name);
+    if(name===null) return;
+    a.name=uniqueName(name.trim() || a.name);
+    saveDecks();
+    renderProfile();
+    toast('已重命名');
+  });
+
+  $('dDel').addEventListener('click',function(){
+    var a=activeDeck();
+    if(!confirm('确定删除牌组「'+a.name+'」？此操作不可恢复。')) return;
+    var idx=deckState.decks.findIndex(function(d){return d.id===a.id;});
+    deckState.decks.splice(idx,1);
+    if(!deckState.decks.length){
+      deckState.decks.push(makeDeck('我的牌组',[]));
+    }
+    var ni=Math.min(idx, deckState.decks.length-1);
+    switchTo(deckState.decks[ni].id);
+    toast('已删除');
+  });
+
   function addCard(){
     var cost=$('dCost').value, type=$('dType').value, qty=Math.max(1,parseInt($('dQty').value)||1);
     var name=$('dName').value.trim(), block=$('dBlock').checked;
-    var exist=deck.find(function(c){return c.cost===cost&&c.type===type&&c.name===name&&c.block===block;});
-    if(exist){exist.qty+=qty;}else{deck.push({cost:cost,type:type,name:name,block:block,qty:qty});}
+    mergeCard(deck,{cost:cost,type:type,name:name,block:block,qty:qty});
     $('dName').value=''; $('dBlock').checked=false;
-    renderDeck(); toast('已加入 '+qty+' 张');
+    saveDecks(); renderDeck(); renderProfile();
+    toast('已加入 '+qty+' 张');
   }
   $('addCard').addEventListener('click',addCard);
-  $('clearDeck').addEventListener('click',function(){ if(confirm('确定清空当前牌组？')){deck=[];renderDeck();} });
+
+  $('clearDeck').addEventListener('click',function(){
+    if(confirm('确定清空当前牌组？')){
+      deck.length=0;
+      saveDecks(); renderDeck(); renderProfile();
+    }
+  });
+
   function costNum(c){ return c.cost==='x'?null:parseInt(c.cost); }
+
   function renderDeck(){
-    store.set('deck',deck);
-    var total=deck.reduce(function(a,c){return a+c.qty;},0);
+    saveDecks();
+    var total=cardTotal(deck);
     $('dTotal').textContent=total;
     var priced=deck.filter(function(c){return costNum(c)!==null;});
     var avg=priced.length? priced.reduce(function(a,c){return a+costNum(c)*c.qty;},0)/
@@ -174,8 +320,8 @@
     var adv=[];
     if(total>0){
       if(total>=30) adv.push('牌组已达 '+total+' 张，偏厚：关键牌上手率下降，可优先移除基础打击/防御。');
-      if(total>0 && high/total>0.28) adv.push('3 费以上牌占比偏高（'+Math.round(high/total*100)+'%），注意前期能量卡手，补充低费过渡牌。');
-      if(total>0 && zero/total<0.08 && total>=15) adv.push('0 费牌较少，回合内出牌与连击上限可能不足。');
+      if(high/total>0.28) adv.push('3 费以上牌占比偏高（'+Math.round(high/total*100)+'%），注意前期能量卡手，补充低费过渡牌。');
+      if(zero/total<0.08 && total>=15) adv.push('0 费牌较少，回合内出牌与连击上限可能不足。');
       if(power>=6) adv.push('能力牌 '+power+' 张偏多，能力通常消耗前期费用，注意当回合格挡与输出是否断档。');
       if(blockN>0 && total>=15 && blockN/total<0.2) adv.push('标注为防御的牌约占 '+Math.round(blockN/total*100)+'%，面对高压 Boss 时格挡来源可能不足。');
       if(total<=20 && total>=10) adv.push('牌组厚度 '+total+' 张较精简，继续保持删牌与核心牌密度。');
@@ -191,13 +337,97 @@
     $('deckList').innerHTML=deck.map(function(c,i){
       var cn=costNum(c);
       return '<li><span class="cost">'+(cn===null?'X':cn)+'</span>'+
-        '<span class="meta"><span class="n">'+(c.name||TYPE[c.type])+'</span>'+
+        '<span class="meta"><span class="n">'+escapeHtml(c.name || TYPE[c.type])+'</span>'+
         '<span class="t">'+TYPE[c.type]+(c.block?' · 防御':'')+'</span></span>'+
         '<span class="qty">×'+c.qty+'</span>'+
         '<button class="del" data-i="'+i+'" aria-label="删除">×</button></li>';
     }).join('');
     document.querySelectorAll('#deckList .del').forEach(function(b){
-      b.addEventListener('click',function(){ deck.splice(parseInt(b.dataset.i),1); renderDeck(); });});
+      b.addEventListener('click',function(){
+        deck.splice(parseInt(b.dataset.i,10),1);
+        saveDecks(); renderDeck(); renderProfile();
+      });
+    });
   }
+
+  /* ---------- JSON 导入 / 导出 ---------- */
+  function exportObject(){
+    var a=activeDeck();
+    return {
+      app:'sts2-companion',
+      schema:1,
+      name:a.name,
+      exportedAt:new Date().toISOString(),
+      cards:a.cards
+    };
+  }
+  function safeFileName(s){
+    return String(s||'deck').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60)||'deck';
+  }
+  function downloadText(filename,text){
+    var blob=new Blob([text],{type:'application/json;charset=utf-8'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(url);},1500);
+  }
+
+  $('dExport').addEventListener('click',function(){
+    var a=activeDeck();
+    if(!cardTotal(a.cards) && !confirm('当前牌组为空，仍要导出吗？')) return;
+    downloadText(safeFileName(a.name)+'.json', JSON.stringify(exportObject(),null,2));
+    toast('已导出 '+safeFileName(a.name)+'.json');
+  });
+
+  $('dCopy').addEventListener('click',function(){
+    var text=JSON.stringify(exportObject(),null,2);
+    function fallback(){ window.prompt('复制以下 JSON：',text); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text)
+        .then(function(){toast('JSON 已复制到剪贴板');})
+        .catch(fallback);
+    }else fallback();
+  });
+
+  function importJSONText(text){
+    var parsed;
+    try{ parsed=JSON.parse(text); }
+    catch(e){ toast('JSON 解析失败，请检查格式'); return; }
+    var cards=normalizeCards(parsed);
+    if(!cards || !cards.length){ toast('未找到有效的卡牌数据'); return; }
+    var rawName=(parsed && typeof parsed.name==='string' && parsed.name.trim())
+      ? parsed.name.trim() : '导入的牌组';
+    var d=makeDeck(uniqueName(rawName), cards);
+    deckState.decks.push(d);
+    switchTo(d.id);
+    $('importBox').hidden=true;
+    $('dImportText').value='';
+    toast('已导入 '+cardTotal(cards)+' 张到「'+d.name+'」');
+  }
+
+  $('dImportFileBtn').addEventListener('click',function(){ $('dImportFile').click(); });
+  $('dImportFile').addEventListener('change',function(){
+    var file=this.files && this.files[0];
+    if(!file) return;
+    var reader=new FileReader();
+    reader.onload=function(){ importJSONText(String(reader.result||'')); };
+    reader.onerror=function(){ toast('读取文件失败'); };
+    reader.readAsText(file);
+    this.value='';
+  });
+  $('dPasteBtn').addEventListener('click',function(){
+    var box=$('importBox');
+    box.hidden=!box.hidden;
+    if(!box.hidden) $('dImportText').focus();
+  });
+  $('dImportCancel').addEventListener('click',function(){
+    $('importBox').hidden=true; $('dImportText').value='';
+  });
+  $('dImportConfirm').addEventListener('click',function(){
+    importJSONText($('dImportText').value);
+  });
+
+  renderProfile();
   renderDeck();
 })();
