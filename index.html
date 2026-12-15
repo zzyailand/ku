@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>尖塔实战工具箱 · StS2</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="k">SPIRE COMPANION</div>
+    <h1>尖塔实战工具箱</h1>
+    <div class="v">面向《杀戮尖塔 2》抢先体验版本 · 数据保存在本机浏览器</div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="on" data-p="calc">战斗计算</button>
+    <button data-p="odds">概率计数</button>
+    <button data-p="deck">牌组曲线</button>
+    <button data-p="ref">数值速查</button>
+  </nav>
+
+  <!-- ============ 战斗计算 ============ -->
+  <section class="page on" id="calc">
+    <div class="card">
+      <h2><span class="bar"></span>我的攻击 · 斩杀线</h2>
+      <div class="sub">力量先加算，虚弱 ×0.75、目标易伤 ×1.5；多段每段独立结算。</div>
+      <div class="grid">
+        <div class="field"><label>卡牌基础伤害（每段）</label><input id="aBase" type="number" inputmode="decimal" value="6"></div>
+        <div class="field"><label>攻击段数</label><input id="aHits" type="number" inputmode="numeric" value="1"></div>
+        <div class="field"><label>我的力量</label><input id="aStr" type="number" inputmode="numeric" value="0"></div>
+        <div class="field"><label>敌人格挡</label><input id="aBlock" type="number" inputmode="numeric" value="0"></div>
+        <div class="field"><label>敌人剩余生命</label><input id="aHp" type="number" inputmode="numeric" value="40"></div>
+        <div class="field" style="display:flex;align-items:flex-end;">
+          <label class="switch"><input type="checkbox" id="aVuln" checked><span>敌人处于易伤（×1.5）</span></label>
+        </div>
+        <div class="field" style="display:flex;align-items:flex-end;">
+          <label class="switch"><input type="checkbox" id="aWeak"><span>我处于虚弱（×0.75）</span></label>
+        </div>
+      </div>
+      <div class="result ok" id="atkOut"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="bar"></span>敌人攻击 · 承伤估算</h2>
+      <div class="sub">填入敌人意图上的伤害与段数，计算格挡后实际扣血与是否致死。</div>
+      <div class="grid">
+        <div class="field"><label>敌人基础伤害（每段）</label><input id="eBase" type="number" inputmode="decimal" value="10"></div>
+        <div class="field"><label>攻击段数</label><input id="eHits" type="number" inputmode="numeric" value="1"></div>
+        <div class="field"><label>敌人力量</label><input id="eStr" type="number" inputmode="numeric" value="0"></div>
+        <div class="field"><label>我的格挡（最终值）</label><input id="eBlock" type="number" inputmode="numeric" value="5"></div>
+        <div class="field"><label>我的生命</label><input id="eHp" type="number" inputmode="numeric" value="50"></div>
+        <div class="field" style="display:flex;align-items:flex-end;">
+          <label class="switch"><input type="checkbox" id="eWeak" checked><span>敌人虚弱（×0.75）</span></label>
+        </div>
+        <div class="field" style="display:flex;align-items:flex-end;">
+          <label class="switch"><input type="checkbox" id="eVuln"><span>我处于易伤（×1.5）</span></label>
+        </div>
+      </div>
+      <div class="result warn" id="defOut"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="bar"></span>格挡折算（敏捷 / 脆弱）</h2>
+      <div class="grid">
+        <div class="field"><label>卡牌基础格挡</label><input id="bBase" type="number" inputmode="decimal" value="5"></div>
+        <div class="field"><label>我的敏捷</label><input id="bDex" type="number" inputmode="numeric" value="0"></div>
+      </div>
+      <label class="switch" style="margin-bottom:12px;"><input type="checkbox" id="bFrail"><span>我处于脆弱（格挡 ×0.75）</span></label>
+      <div class="result gold" id="blockOut"></div>
+    </div>
+  </section>
+
+  <!-- ============ 概率计数 ============ -->
+  <section class="page" id="odds">
+    <div class="card">
+      <h2><span class="bar"></span>稀有奖励计数器</h2>
+      <div class="sub">打完每张奖励牌后点对应结果，自动维护保底偏移；状态保存在本机。</div>
+      <div class="seg" id="oddsPreset">
+        <button class="on" data-k="sts2n">StS2 普通</button>
+        <button data-k="sts2a7n">A7+ 普通</button>
+        <button data-k="sts2a7e">A7+ 精英</button>
+        <button data-k="sts1n">StS1 普通</button>
+        <button data-k="sts1e">StS1 精英</button>
+      </div>
+      <div class="counter">
+        <div class="off">当前偏移计数器 offset</div>
+        <div class="p" id="oOffset">-5%</div>
+        <div class="three" id="oNext">下一张稀有率 –</div>
+        <div class="three" id="oThree" style="margin-top:5px;">一次奖励（3 张）至少 1 稀有：–</div>
+      </div>
+      <div class="cbtns">
+        <button class="b-rare" id="hitRare">抽到稀有<br><small>重置 -5%</small></button>
+        <button class="b-common" id="hitCommon">普通牌<br><small id="commonInc">+1%</small></button>
+        <button class="b-uncommon" id="hitUncommon">罕见牌<br><small id="uncommonInc">不计数</small></button>
+      </div>
+      <button class="ghost-btn" id="resetOffset">重置为初始 -5%</button>
+      <p class="note">说明：StS1 仅“普通牌”使计数器 +1%；StS2 改为任意非稀有牌均计数，高进阶 A7 增量约降为 0.5%。罕见按钮在 StS1 不增加、在 StS2 会增加。</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="bar"></span>当前规则参数</h2>
+      <table class="ref">
+        <tr><th>来源</th><th>基础稀有率</th><th>罕见率</th><th>非稀有增量</th></tr>
+        <tbody id="oddsTable"></tbody>
+      </table>
+      <p class="note">Boss 奖励固定为稀有牌；精英基础稀有率高于普通战。计数器上限约 +40%，稀有出现后立即回到 -5%。“三张至少一稀有”由当前状态快速蒙特卡洛估算。</p>
+    </div>
+  </section>
+
+  <!-- ============ 牌组曲线 ============ -->
+  <section class="page" id="deck">
+    <div class="card">
+      <h2><span class="bar"></span>快速录入卡牌</h2>
+      <div class="sub">不依赖卡牌数据库：按费用与类型统计曲线，可选择性填写卡名。</div>
+      <div class="grid">
+        <div class="field"><label>费用</label>
+          <select id="dCost"><option value="0">0 费</option><option value="1" selected>1 费</option><option value="2">2 费</option><option value="3">3 费</option><option value="4">4 费+</option><option value="x">X 费</option></select>
+        </div>
+        <div class="field"><label>类型</label>
+          <select id="dType"><option value="atk">攻击</option><option value="skill">技能</option><option value="power">能力</option></select>
+        </div>
+        <div class="field"><label>数量</label><input id="dQty" type="number" min="1" value="1"></div>
+        <div class="field"><label>卡名（可选）</label><input id="dName" type="text" placeholder="如 打击"></div>
+      </div>
+      <label class="switch" style="margin-bottom:12px;"><input type="checkbox" id="dBlock"><span>该牌提供格挡（防御牌）</span></label>
+      <button class="btn-add" id="addCard" style="width:100%;border:none;background:var(--deep);color:#fff;border-radius:12px;padding:13px;font-size:14.5px;font-weight:700;cursor:pointer;font-family:inherit;">加入牌组</button>
+
+      <div class="hstack" style="margin-top:18px;">
+        <span class="h">总牌数 <b id="dTotal">0</b></span>
+        <span class="h">平均费用 <b id="dAvg">–</b></span>
+        <span class="h">0 费 <b id="dZero">0</b></span>
+        <span class="h">≥3 费 <b id="dHigh">0</b></span>
+        <span class="h">能力牌 <b id="dPower">0</b></span>
+        <span class="h">防御牌 <b id="dBlockN">0</b></span>
+      </div>
+
+      <div class="chart-title" style="font-size:13px;font-weight:700;margin:14px 0 2px;">费用曲线</div>
+      <div class="bar-chart" id="costChart"></div>
+      <div class="chart-title" style="font-size:13px;font-weight:700;margin:16px 0 2px;">类型占比</div>
+      <div class="bar-chart" id="typeChart"></div>
+
+      <div class="advice" id="deckAdvice" style="display:none;"></div>
+
+      <ul class="deck-list" id="deckList"></ul>
+      <div class="empty" id="deckEmpty">还没有录入卡牌，从上方添加第一张。</div>
+      <button class="ghost-btn" id="clearDeck">清空整个牌组</button>
+    </div>
+  </section>
+
+  <!-- ============ 速查 ============ -->
+  <section class="page" id="ref">
+    <div class="card">
+      <h2><span class="bar"></span>状态效果与公式</h2>
+      <table class="ref">
+        <tr><th>项目</th><th>效果（StS2）</th></tr>
+        <tr><td>力量</td><td>每张攻击牌每段伤害 +N，加算后再乘倍率；多段攻击每段都享受。</td></tr>
+        <tr><td>敏捷</td><td>每张卡牌获得的格挡 +N。</td></tr>
+        <tr><td>易伤</td><td>目标受到的攻击伤害 ×1.5，层数为持续回合而非叠加倍率。</td></tr>
+        <tr><td>虚弱</td><td>攻击者造成的攻击伤害 ×0.75。</td></tr>
+        <tr><td>脆弱</td><td>持有者从卡牌获得的格挡 ×0.75。</td></tr>
+        <tr><td>无形</td><td>受到的伤害与生命损失降为 1。</td></tr>
+        <tr><td>中毒</td><td>回合开始扣血后层数 -1，无视格挡。</td></tr>
+        <tr><td>毁灭 Doom</td><td>敌人回合结束时若生命低于毁灭层数则直接死亡。</td></tr>
+        <tr><td>格挡</td><td>默认回合结束清零；先吸收伤害，最终生命损失向下取整。</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2><span class="bar"></span>经济与节奏速查（经典规则）</h2>
+      <table class="ref">
+        <tr><th>项目</th><th>参考值</th></tr>
+        <tr><td>每回合能量 / 抽牌</td><td>3 点能量 / 抽 5 张，手牌上限 10。</td></tr>
+        <tr><td>普通战斗金币</td><td>约 10–20；精英约 25–35 且必掉遗物。</td></tr>
+        <tr><td>商店卡牌价</td><td>职业普通约 50、罕见 75、稀有 150；无色罕见约 100、稀有 200。</td></tr>
+        <tr><td>遗物价</td><td>普通约 150、罕见 250、稀有 300；商品价格随机浮动约 ±10%，每店一张半价卡。</td></tr>
+        <tr><td>删牌服务</td><td>首次约 50 金币，随使用次数递增。</td></tr>
+        <tr><td>药水栏</td><td>默认 3 格（高进阶可降为 2 格）。</td></tr>
+        <tr><td>篝火</td><td>休息恢复生命，或升级一张卡牌，二选一。</td></tr>
+      </table>
+      <p class="note">以上经济数值沿用系列经典区间，StS2 抢先体验版本可能调整，以游戏内商店显示为准。</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="bar"></span>进阶难度设计（参考）</h2>
+      <p class="note" style="margin-top:0;">StS1 共 20 级进阶：A1 精英增多；A2–A4 敌人伤害提高；A5 Boss 后回复降至 75%；A6 开局损血；A7–A9 生命提高；A10 携带诅咒；A11 药水 -1；A12 升级卡出现率下降；A13 Boss 金币减少；A14 最大生命降低；A15 事件更严苛；A16 涨价；A17–A19 敌人行动强化；A20 连续双 Boss。StS2 延续进阶并在高进阶（如 A7）进一步压低稀有率，具体以当前版本为准。</p>
+    </div>
+
+    <p class="src">资料来源：Spire Codex 战斗机制与卡牌概率、Game Design Lab 伤害公式拆解、灰机 Wiki 进阶与经济数据、Mega Crit 官方补丁说明。本工具为玩家自制练习作品，与 Mega Crit 无官方关联。</p>
+  </section>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
