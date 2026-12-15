@@ -4,6 +4,8 @@
 
 > 玩家自制的非商业练习项目，与 Mega Crit 无官方关联。游戏数值处于抢先体验阶段，最终以游戏内显示为准。
 
+**在线体验（GitHub Pages）**：<https://zzyailand.github.io/ku/>
+
 ## 功能特性
 
 - **战斗计算**
@@ -55,11 +57,15 @@ sts2-companion/
 
 ## 部署到 GitHub Pages
 
-仓库已内置 GitHub Actions 工作流，推送到 `main` 分支后：
+仓库已内置 GitHub Actions 工作流，并已将 Pages 来源设为 **GitHub Actions**。推送到 `main` 分支后会自动构建部署，线上地址：
+
+<https://zzyailand.github.io/ku/>
+
+Fork 到自己的仓库后，如未自动开启，可手动操作：
 
 1. 打开仓库 **Settings → Pages**。
 2. **Build and deployment → Source** 选择 **GitHub Actions**。
-3. 等待 Actions 运行完成，即可在 Pages 地址访问。
+3. 等待 Actions 运行完成即可。
 
 也可以使用任意静态托管（Vercel、Netlify、Cloudflare Pages），将根目录作为发布目录即可。
 
@@ -86,7 +92,7 @@ sts2-companion/
 郑中一 · 智能建造工程本科，正在求职游戏策划 / 技术招聘方向。
 
 - Email：1910537598@qq.com
-- GitHub：欢迎通过 Issue 或 PR 交流
+- GitHub：[@zzyailand](https://github.com/zzyailand)，欢迎通过 Issue 或 PR 交流
 
 ## 许可证
 
